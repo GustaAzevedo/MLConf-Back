@@ -1,127 +1,57 @@
-# MLConf Back-end
+# MLConf Backend
 
-Back-end do MLConf (monolito modular) com **Clean Architecture + Hexagonal (Ports & Adapters)**.
+Backend for checking packages in a logistics operation: import the expected list, register each scan, and close the session with a clear record of what was confirmed and what is missing.
 
-## Visão rápida da arquitetura
+> **Status: in progress.** The domain, use cases and persistence are implemented and tested. The REST layer comes next, so there are no endpoints yet.
 
-- **Core**: `com.mlconf.core` (domínio + casos de uso)
-- **Adapters**: `com.mlconf.adapters` (entrada REST e saída para DB/Cache/externos)
+## Architecture
 
-Documentação canônica:
-- [docs/arquitetura-backend-MLConf.md](docs/arquitetura-backend-MLConf.md)
-- [docs/backend-execution-plan.md](docs/backend-execution-plan.md)
+Modular monolith using Clean Architecture with ports and adapters.
+
+```
+com.mlconf
+├── core
+│   ├── domain          # Entities, rules and repository ports
+│   └── application     # Use cases, DTOs and application errors
+└── adapters
+    └── out/persistence # JPA entities, repositories and mappers
+```
+
+- **The core has no Spring or JPA imports.** Business rules run and are tested without a container or a database.
+- **The database is a detail.** The core defines the repository interfaces, and the persistence adapters implement them.
+- **Schema changes are versioned** with Flyway. Hibernate never generates the schema.
+
+## Domain rules
+
+- A session is either open or finalized. A finalized session rejects new imports and scans.
+- The expected list can be imported once per session, with no blank or duplicate package IDs.
+- A scan confirms a package on the list. An unknown package is rejected.
+- Finalizing marks every pending package as missing. Finalizing again changes nothing.
 
 ## Stack
-- Java 17
-- Spring Boot 3.3.7
-- Maven
-- PostgreSQL (Docker)
-- Flyway (migrations)
-- OpenAPI/Swagger (springdoc)
 
-## Pré-requisitos
-- JDK 17
-- Maven 3.9+
-- Docker Desktop (Windows) **rodando**
+Java 17, Spring Boot 3.3, Spring Data JPA, PostgreSQL 16, Flyway, Maven, JUnit
 
-## Subir Postgres local (Docker)
+## Run locally
+
+Requires JDK 17, Maven 3.9+ and Docker.
 
 ```bash
 docker compose up -d
-```
-
-Checar status:
-
-```bash
-docker compose ps
-```
-
-Checar se o Postgres está pronto:
-
-```bash
-docker exec mlconf-postgres pg_isready -U mlconf -d mlconf
-```
-
-Ver logs do Postgres:
-
-```bash
-docker logs mlconf-postgres --tail 50
-```
-
-## Rodar a aplicação localmente
-
-```bash
 mvn spring-boot:run
 ```
 
-Por padrão a aplicação tenta conectar em:
-- `jdbc:postgresql://localhost:5432/mlconf`
-- user: `mlconf`
-- password: `mlconf`
+The connection can be overridden with `MLCONF_DB_URL`, `MLCONF_DB_USER` and `MLCONF_DB_PASSWORD`. The defaults are for local development only.
 
-### Variáveis de ambiente
-
-Você pode sobrescrever a conexão com:
-- `MLCONF_DB_URL` (ex.: `jdbc:postgresql://localhost:5432/mlconf`)
-- `MLCONF_DB_USER`
-- `MLCONF_DB_PASSWORD`
-
-Exemplo (Git Bash):
+## Tests
 
 ```bash
-export MLCONF_DB_URL='jdbc:postgresql://localhost:5432/mlconf'
-export MLCONF_DB_USER='mlconf'
-export MLCONF_DB_PASSWORD='mlconf'
-mvn spring-boot:run
+mvn test
 ```
 
-## Swagger / OpenAPI
+Tests cover the domain rules, the use cases and the persistence adapters. They run on in-memory H2, so Docker isn't needed.
 
-Com a aplicação rodando:
-- Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+## Next steps
 
-Observação: no estágio atual, ainda não existem controllers REST, então a documentação aparecerá vazia até o Bloco 12.
-
-## Testes (ambiente limpo)
-
-Os testes rodam com banco em memória (H2) usando profile `test`.
-
-```bash
-mvn -q test
-```
-
-## Migrations (Flyway)
-
-- Migrations ficam em `src/main/resources/db/migration/`.
-- Existe uma migration baseline inicial: `V1__baseline.sql`.
-
-Para verificar o histórico do Flyway no Postgres:
-
-```bash
-docker exec -i mlconf-postgres psql -U mlconf -d mlconf -c "select version, description, success from flyway_schema_history order by installed_rank;"
-```
-
-## Encerrar ambiente Docker
-
-```bash
-docker compose down
-```
-
-## Troubleshooting
-
-### Erro: docker daemon não está rodando
-
-Se aparecer algo como:
-
-- `error during connect ... open //./pipe/docker_engine: The system cannot find the file specified`
-
-Abra o **Docker Desktop** e aguarde ele ficar “Running”, depois tente novamente:
-
-```bash
-docker compose up -d
-```
-
-### Testes tentam conectar no Postgres?
-
-Não devem. O `@SpringBootTest` está configurado para usar profile `test` e H2 em memória (ver `src/test/resources/application.yml`).
+- REST controllers and OpenAPI documentation
+- Integration with the [Angular frontend](https://github.com/GustaAzevedo/ml-conferencia)
