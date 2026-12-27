@@ -6,14 +6,9 @@ import com.mlconf.core.application.error.NotFoundException;
 import com.mlconf.core.domain.conference.model.ConferenceItem;
 import com.mlconf.core.domain.conference.model.ConferenceSession;
 import com.mlconf.core.domain.conference.model.enums.ItemState;
-import com.mlconf.core.domain.conference.repository.ConferenceItemRepository;
-import com.mlconf.core.domain.conference.repository.ConferenceSessionRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,13 +20,13 @@ class RegisterScanUseCaseImplTest {
     void registersScanAndReturnsSnapshot() {
         var sessionId = UUID.fromString("00000000-0000-0000-0000-000000000030");
         var session = new ConferenceSession(sessionId, ConferenceSession.Status.OPEN, Instant.parse("2026-01-18T22:20:00Z"), null);
-        var sessionRepository = new InMemorySessionRepository(session);
-        var itemRepository = new InMemoryItemRepository(
+        var sessionRepository = new InMemoryRepositories.Sessions(session);
+        var itemRepository = new InMemoryRepositories.Items(
                 new ConferenceItem("PKG-1", ItemState.PENDING, null),
                 new ConferenceItem("PKG-2", ItemState.PENDING, null)
         );
 
-        var useCase = new RegisterScanUseCaseImpl(sessionRepository, itemRepository);
+        var useCase = new RegisterScanUseCaseImpl(sessionRepository, itemRepository, new InMemoryRepositories.Extras());
 
         var snapshot = useCase.execute(sessionId, new ScanRequestDTO("PKG-2"));
 
@@ -42,60 +37,27 @@ class RegisterScanUseCaseImplTest {
 
     @Test
     void rejectsWhenSessionNotFound() {
-        var sessionRepository = new InMemorySessionRepository();
-        var itemRepository = new InMemoryItemRepository();
-        var useCase = new RegisterScanUseCaseImpl(sessionRepository, itemRepository);
+        var sessionRepository = new InMemoryRepositories.Sessions();
+        var itemRepository = new InMemoryRepositories.Items();
+        var useCase = new RegisterScanUseCaseImpl(sessionRepository, itemRepository, new InMemoryRepositories.Extras());
 
         assertThatThrownBy(() -> useCase.execute(UUID.randomUUID(), new ScanRequestDTO("PKG-1")))
             .isInstanceOf(NotFoundException.class);
     }
 
-    private static final class InMemorySessionRepository implements ConferenceSessionRepository {
-        private final List<ConferenceSession> saved = new ArrayList<>();
+    @Test
+    void recordsPackageOutsideTheListAsExtraOnlyOnce() {
+        var sessionId = UUID.fromString("00000000-0000-0000-0000-000000000031");
+        var session = new ConferenceSession(sessionId, ConferenceSession.Status.OPEN, Instant.parse("2026-01-18T22:20:00Z"), null);
+        var useCase = new RegisterScanUseCaseImpl(
+                new InMemoryRepositories.Sessions(session),
+                new InMemoryRepositories.Items(new ConferenceItem("PKG-1", ItemState.PENDING, null)),
+                new InMemoryRepositories.Extras());
 
-        private InMemorySessionRepository(ConferenceSession... sessions) {
-            saved.addAll(List.of(sessions));
-        }
+        useCase.execute(sessionId, new ScanRequestDTO("PKG-404"));
+        var snapshot = useCase.execute(sessionId, new ScanRequestDTO("PKG-404"));
 
-        @Override
-        public Optional<ConferenceSession> findById(UUID sessionId) {
-            return saved.stream().filter(s -> s.getId().equals(sessionId)).findFirst();
-        }
-
-        @Override
-        public ConferenceSession save(ConferenceSession session) {
-            saved.add(session);
-            return session;
-        }
-    }
-
-    private static final class InMemoryItemRepository implements ConferenceItemRepository {
-        private final List<ConferenceItem> items = new ArrayList<>();
-
-        private InMemoryItemRepository(ConferenceItem... seed) {
-            items.addAll(List.of(seed));
-        }
-
-        @Override
-        public Optional<ConferenceItem> findBySessionIdAndPackageId(UUID sessionId, String packageId) {
-            return items.stream().filter(i -> i.getPackageId().equals(packageId)).findFirst();
-        }
-
-        @Override
-        public List<ConferenceItem> findAllBySessionId(UUID sessionId) {
-            return new ArrayList<>(items);
-        }
-
-        @Override
-        public void save(UUID sessionId, ConferenceItem item) {
-            items.removeIf(i -> i.getPackageId().equals(item.getPackageId()));
-            items.add(item);
-        }
-
-        @Override
-        public void saveAll(UUID sessionId, java.util.Collection<ConferenceItem> newItems) {
-            items.clear();
-            items.addAll(newItems);
-        }
+        assertThat(snapshot.extras()).containsExactly("PKG-404");
+        assertThat(snapshot.items()).extracting(i -> i.state()).containsExactly(ItemState.PENDING);
     }
 }

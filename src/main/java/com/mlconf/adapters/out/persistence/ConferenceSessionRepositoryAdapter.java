@@ -24,6 +24,11 @@ public class ConferenceSessionRepositoryAdapter implements ConferenceSessionRepo
     }
 
     @Override
+    public Optional<ConferenceSession> findByIdForUpdate(UUID sessionId) {
+        return repository.findByIdForUpdate(sessionId).map(ConferenceMapper::toDomain);
+    }
+
+    @Override
     public ConferenceSession save(ConferenceSession session) {
         var entity = ConferenceMapper.toEntity(session);
         var saved = repository.save(entity);

@@ -11,7 +11,7 @@ public final class SessionSnapshotMapper {
     private SessionSnapshotMapper() {
     }
 
-    public static SessionSnapshotDTO toSnapshot(ConferenceSession session, List<ConferenceItem> items) {
+    public static SessionSnapshotDTO toSnapshot(ConferenceSession session, List<ConferenceItem> items, List<String> extras) {
         var itemDtos = items.stream()
                 .map(item -> new SessionSnapshotDTO.ItemDTO(
                         item.getPackageId(),
@@ -25,7 +25,8 @@ public final class SessionSnapshotMapper {
                 session.getStatus().name(),
                 session.getCreatedAt(),
                 session.getFinalizedAt(),
-                itemDtos
+                itemDtos,
+                List.copyOf(extras)
         );
     }
 }

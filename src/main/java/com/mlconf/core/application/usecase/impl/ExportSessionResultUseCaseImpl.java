@@ -8,6 +8,7 @@ import com.mlconf.core.domain.conference.model.ConferenceItem;
 import com.mlconf.core.domain.conference.model.ConferenceSession;
 import com.mlconf.core.domain.conference.repository.ConferenceItemRepository;
 import com.mlconf.core.domain.conference.repository.ConferenceSessionRepository;
+import com.mlconf.core.domain.conference.repository.ExtraScanRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,11 +22,14 @@ public final class ExportSessionResultUseCaseImpl implements ExportSessionResult
 
     private final ConferenceSessionRepository sessionRepository;
     private final ConferenceItemRepository itemRepository;
+    private final ExtraScanRepository extraScanRepository;
 
     public ExportSessionResultUseCaseImpl(ConferenceSessionRepository sessionRepository,
-                                          ConferenceItemRepository itemRepository) {
+                                          ConferenceItemRepository itemRepository,
+                                          ExtraScanRepository extraScanRepository) {
         this.sessionRepository = Objects.requireNonNull(sessionRepository, "sessionRepository must not be null");
         this.itemRepository = Objects.requireNonNull(itemRepository, "itemRepository must not be null");
+        this.extraScanRepository = Objects.requireNonNull(extraScanRepository, "extraScanRepository must not be null");
     }
 
     @Override
@@ -39,6 +43,6 @@ public final class ExportSessionResultUseCaseImpl implements ExportSessionResult
 
         logger.info("Session exported: sessionId={}", sessionId);
 
-        return SessionSnapshotMapper.toSnapshot(session, items);
+        return SessionSnapshotMapper.toSnapshot(session, items, extraScanRepository.findAllBySessionId(sessionId));
     }
 }

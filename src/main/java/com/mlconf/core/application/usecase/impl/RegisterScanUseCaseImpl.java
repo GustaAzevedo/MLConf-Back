@@ -7,8 +7,10 @@ import com.mlconf.core.application.mapper.SessionSnapshotMapper;
 import com.mlconf.core.application.usecase.RegisterScanUseCase;
 import com.mlconf.core.domain.conference.model.ConferenceItem;
 import com.mlconf.core.domain.conference.model.ConferenceSession;
+import com.mlconf.core.domain.conference.model.ScanResult;
 import com.mlconf.core.domain.conference.repository.ConferenceItemRepository;
 import com.mlconf.core.domain.conference.repository.ConferenceSessionRepository;
+import com.mlconf.core.domain.conference.repository.ExtraScanRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,11 +24,14 @@ public final class RegisterScanUseCaseImpl implements RegisterScanUseCase {
 
     private final ConferenceSessionRepository sessionRepository;
     private final ConferenceItemRepository itemRepository;
+    private final ExtraScanRepository extraScanRepository;
 
     public RegisterScanUseCaseImpl(ConferenceSessionRepository sessionRepository,
-                                   ConferenceItemRepository itemRepository) {
+                                   ConferenceItemRepository itemRepository,
+                                   ExtraScanRepository extraScanRepository) {
         this.sessionRepository = Objects.requireNonNull(sessionRepository, "sessionRepository must not be null");
         this.itemRepository = Objects.requireNonNull(itemRepository, "itemRepository must not be null");
+        this.extraScanRepository = Objects.requireNonNull(extraScanRepository, "extraScanRepository must not be null");
     }
 
     @Override
@@ -34,19 +39,21 @@ public final class RegisterScanUseCaseImpl implements RegisterScanUseCase {
         Objects.requireNonNull(sessionId, "sessionId must not be null");
         Objects.requireNonNull(request, "request must not be null");
 
-        ConferenceSession session = sessionRepository.findById(sessionId)
+        ConferenceSession session = sessionRepository.findByIdForUpdate(sessionId)
             .orElseThrow(() -> new NotFoundException("session not found: " + sessionId));
 
         List<ConferenceItem> currentItems = itemRepository.findAllBySessionId(sessionId);
-        List<ConferenceItem> updatedItems = session.registerScan(currentItems, request.packageId());
+        ScanResult result = session.registerScan(currentItems, request.packageId());
 
-        for (var item : updatedItems) {
-            itemRepository.save(sessionId, item);
+        if (result instanceof ScanResult.Confirmed confirmed) {
+            itemRepository.save(sessionId, confirmed.item());
+        } else if (result instanceof ScanResult.Extra extra) {
+            extraScanRepository.save(sessionId, extra.packageId());
         }
 
-        logger.info("Scan registered: sessionId={}, packageId={}", sessionId, request.packageId());
+        logger.info("Scan registered: sessionId={}, result={}", sessionId, result.getClass().getSimpleName());
 
         List<ConferenceItem> resultItems = itemRepository.findAllBySessionId(sessionId);
-        return SessionSnapshotMapper.toSnapshot(session, resultItems);
+        return SessionSnapshotMapper.toSnapshot(session, resultItems, extraScanRepository.findAllBySessionId(sessionId));
     }
 }

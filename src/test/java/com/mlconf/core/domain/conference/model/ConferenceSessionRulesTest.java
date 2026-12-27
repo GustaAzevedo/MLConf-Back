@@ -17,7 +17,7 @@ class ConferenceSessionRulesTest {
     void importConferenceListCreatesPendingItems() {
         var session = openSession();
 
-        var items = session.importConferenceList(List.of(), List.of("PKG-1", "PKG-2"));
+        var items = session.importConferenceList(List.of(), List.of(ExpectedPackage.of("PKG-1"), ExpectedPackage.of("PKG-2")));
 
         assertThat(items).hasSize(2);
         assertThat(items.get(0).getPackageId()).isEqualTo("PKG-1");
@@ -31,7 +31,7 @@ class ConferenceSessionRulesTest {
         var session = openSession();
         var existing = List.of(new ConferenceItem("PKG-1", ItemState.PENDING, null));
 
-        assertThatThrownBy(() -> session.importConferenceList(existing, List.of("PKG-1")))
+        assertThatThrownBy(() -> session.importConferenceList(existing, List.of(ExpectedPackage.of("PKG-1"))))
                 .isInstanceOf(DomainException.class);
     }
 
@@ -43,10 +43,7 @@ class ConferenceSessionRulesTest {
                 new ConferenceItem("PKG-2", ItemState.PENDING, null)
         );
 
-        var updated = session.registerScan(items, "PKG-2");
-
-        assertThat(updated.get(0).getState()).isEqualTo(ItemState.PENDING);
-        assertThat(updated.get(1).getState()).isEqualTo(ItemState.CONFIRMED);
+        assertConfirmed(session.registerScan(items, "PKG-2"), "PKG-2");
     }
 
     @Test
@@ -57,9 +54,7 @@ class ConferenceSessionRulesTest {
                 new ConferenceItem("PKG-2", ItemState.CONFIRMED, null)
         );
 
-        var updated = session.registerScan(items, "PKG-2");
-
-        assertThat(updated.get(1).getState()).isEqualTo(ItemState.CONFIRMED);
+        assertConfirmed(session.registerScan(items, "PKG-2"), "PKG-2");
     }
 
     @Test
@@ -72,12 +67,11 @@ class ConferenceSessionRulesTest {
     }
 
     @Test
-    void registerScanRejectsUnknownPackageId() {
+    void registerScanReportsUnknownPackageAsExtra() {
         var session = openSession();
         var items = List.of(new ConferenceItem("PKG-1", ItemState.PENDING, null));
 
-        assertThatThrownBy(() -> session.registerScan(items, "PKG-404"))
-                .isInstanceOf(DomainException.class);
+        assertThat(session.registerScan(items, "PKG-404")).isEqualTo(new ScanResult.Extra("PKG-404"));
     }
 
     @Test
@@ -95,6 +89,21 @@ class ConferenceSessionRulesTest {
         assertThat(result.session().getFinalizedAt()).isEqualTo(now);
         assertThat(result.items().get(0).getState()).isEqualTo(ItemState.MISSING);
         assertThat(result.items().get(1).getState()).isEqualTo(ItemState.CONFIRMED);
+    }
+
+    @Test
+    void registerScanRequiresAnImportedList() {
+        var session = openSession();
+
+        assertThatThrownBy(() -> session.registerScan(List.of(), "PKG-1"))
+                .isInstanceOf(DomainException.class);
+    }
+
+    private static void assertConfirmed(ScanResult result, String packageId) {
+        assertThat(result).isInstanceOfSatisfying(ScanResult.Confirmed.class, confirmed -> {
+            assertThat(confirmed.item().getPackageId()).isEqualTo(packageId);
+            assertThat(confirmed.item().getState()).isEqualTo(ItemState.CONFIRMED);
+        });
     }
 
     private static ConferenceSession openSession() {

@@ -1,0 +1,16 @@
+# Database only, for running the API with Maven.
+name: mlconf-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mlconf
+      POSTGRES_USER: mlconf
+      POSTGRES_PASSWORD: mlconf
+    ports: ["127.0.0.1:${MLCONF_DEV_DB_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

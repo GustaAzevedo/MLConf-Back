@@ -55,4 +55,19 @@ class ConferencePersistenceAdaptersTest {
         assertThat(items.stream().anyMatch(i -> i.getPackageId().equals("PKG-2") && i.getState() == ItemState.CONFIRMED))
                 .isTrue();
     }
+
+    @Test
+    void updatesAnExistingItemInsteadOfInsertingAnother() {
+        var sessionId = UUID.fromString("00000000-0000-0000-0000-000000000102");
+        sessionRepository.save(new ConferenceSession(sessionId, ConferenceSession.Status.OPEN, Instant.parse("2026-01-18T23:10:00Z"), null));
+        var pending = new ConferenceItem("PKG-1", ItemState.PENDING, null);
+        itemRepository.save(sessionId, pending);
+
+        itemRepository.save(sessionId, pending.confirm());
+        itemRepository.saveAll(sessionId, List.of(pending.confirm()));
+
+        assertThat(itemRepository.findAllBySessionId(sessionId))
+                .extracting(ConferenceItem::getState)
+                .containsExactly(ItemState.CONFIRMED);
+    }
 }

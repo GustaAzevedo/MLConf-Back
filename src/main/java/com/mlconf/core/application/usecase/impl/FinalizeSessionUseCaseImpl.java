@@ -8,6 +8,7 @@ import com.mlconf.core.domain.conference.model.ConferenceItem;
 import com.mlconf.core.domain.conference.model.ConferenceSession;
 import com.mlconf.core.domain.conference.repository.ConferenceItemRepository;
 import com.mlconf.core.domain.conference.repository.ConferenceSessionRepository;
+import com.mlconf.core.domain.conference.repository.ExtraScanRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,13 +23,16 @@ public final class FinalizeSessionUseCaseImpl implements FinalizeSessionUseCase 
 
     private final ConferenceSessionRepository sessionRepository;
     private final ConferenceItemRepository itemRepository;
+    private final ExtraScanRepository extraScanRepository;
     private final Clock clock;
 
     public FinalizeSessionUseCaseImpl(ConferenceSessionRepository sessionRepository,
                                       ConferenceItemRepository itemRepository,
+                                      ExtraScanRepository extraScanRepository,
                                       Clock clock) {
         this.sessionRepository = Objects.requireNonNull(sessionRepository, "sessionRepository must not be null");
         this.itemRepository = Objects.requireNonNull(itemRepository, "itemRepository must not be null");
+        this.extraScanRepository = Objects.requireNonNull(extraScanRepository, "extraScanRepository must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -36,20 +40,18 @@ public final class FinalizeSessionUseCaseImpl implements FinalizeSessionUseCase 
     public SessionSnapshotDTO execute(UUID sessionId) {
         Objects.requireNonNull(sessionId, "sessionId must not be null");
 
-        ConferenceSession session = sessionRepository.findById(sessionId)
+        ConferenceSession session = sessionRepository.findByIdForUpdate(sessionId)
                 .orElseThrow(() -> new NotFoundException("session not found: " + sessionId));
 
         List<ConferenceItem> currentItems = itemRepository.findAllBySessionId(sessionId);
         ConferenceSession.FinalizeResult result = session.finalizeSession(currentItems, clock.instant());
 
         ConferenceSession savedSession = sessionRepository.save(result.session());
-        for (var item : result.items()) {
-            itemRepository.save(sessionId, item);
-        }
+        itemRepository.saveAll(sessionId, result.items());
 
         logger.info("Session finalized: sessionId={}", sessionId);
 
         List<ConferenceItem> resultItems = itemRepository.findAllBySessionId(sessionId);
-        return SessionSnapshotMapper.toSnapshot(savedSession, resultItems);
+        return SessionSnapshotMapper.toSnapshot(savedSession, resultItems, extraScanRepository.findAllBySessionId(sessionId));
     }
 }

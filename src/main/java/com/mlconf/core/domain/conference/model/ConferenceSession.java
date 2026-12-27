@@ -61,61 +61,53 @@ public final class ConferenceSession {
         return status == Status.OPEN;
     }
 
-    public List<ConferenceItem> importConferenceList(List<ConferenceItem> existingItems, List<String> packageIds) {
+    public List<ConferenceItem> importConferenceList(List<ConferenceItem> existingItems, List<ExpectedPackage> packages) {
         requireOpen();
         Objects.requireNonNull(existingItems, "existingItems must not be null");
-        Objects.requireNonNull(packageIds, "packageIds must not be null");
+        Objects.requireNonNull(packages, "packages must not be null");
 
         if (!existingItems.isEmpty()) {
             throw new DomainException("conference list already imported for this session");
         }
-        if (packageIds.isEmpty()) {
-            throw new DomainException("packageIds must not be empty");
+        if (packages.isEmpty()) {
+            throw new DomainException("packages must not be empty");
         }
 
         var dedup = new HashSet<String>();
-        var items = new ArrayList<ConferenceItem>(packageIds.size());
+        var items = new ArrayList<ConferenceItem>(packages.size());
 
-        for (var raw : packageIds) {
+        for (var expected : packages) {
+            var raw = expected.packageId();
             if (raw == null || raw.isBlank()) {
                 throw new DomainException("packageId must not be blank");
             }
             var packageId = raw.trim();
             if (!dedup.add(packageId)) {
-                throw new DomainException("packageIds must not contain duplicates: " + packageId);
+                throw new DomainException("packages must not contain duplicates: " + packageId);
             }
-            items.add(new ConferenceItem(packageId, ItemState.PENDING, null));
+            items.add(new ConferenceItem(packageId, ItemState.PENDING, expected.issueCategory()));
         }
 
         return List.copyOf(items);
     }
 
-    public List<ConferenceItem> registerScan(List<ConferenceItem> currentItems, String packageId) {
+    public ScanResult registerScan(List<ConferenceItem> currentItems, String packageId) {
         requireOpen();
         Objects.requireNonNull(currentItems, "currentItems must not be null");
 
         if (packageId == null || packageId.isBlank()) {
             throw new DomainException("packageId must not be blank");
         }
+        if (currentItems.isEmpty()) {
+            throw new DomainException("conference list must be imported before scanning");
+        }
 
         var normalized = packageId.trim();
-        var updated = new ArrayList<ConferenceItem>(currentItems.size());
-        var found = false;
-
-        for (var item : currentItems) {
-            if (item.getPackageId().equals(normalized)) {
-                found = true;
-                updated.add(item.confirm());
-            } else {
-                updated.add(item);
-            }
-        }
-
-        if (!found) {
-            throw new DomainException("packageId not found in conference list: " + normalized);
-        }
-
-        return List.copyOf(updated);
+        return currentItems.stream()
+                .filter(item -> item.getPackageId().equals(normalized))
+                .findFirst()
+                .<ScanResult>map(item -> new ScanResult.Confirmed(item.confirm()))
+                .orElseGet(() -> new ScanResult.Extra(normalized));
     }
 
     public FinalizeResult finalizeSession(List<ConferenceItem> currentItems, Instant now) {

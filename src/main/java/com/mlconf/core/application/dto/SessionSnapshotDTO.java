@@ -13,7 +13,8 @@ public record SessionSnapshotDTO(
         String status,
         Instant createdAt,
         Instant finalizedAt,
-        List<ItemDTO> items
+        List<ItemDTO> items,
+        List<String> extras
 ) {
 
     public SessionSnapshotDTO {
@@ -21,6 +22,7 @@ public record SessionSnapshotDTO(
         Objects.requireNonNull(status, "status must not be null");
         Objects.requireNonNull(createdAt, "createdAt must not be null");
         Objects.requireNonNull(items, "items must not be null");
+        Objects.requireNonNull(extras, "extras must not be null");
     }
 
     public record ItemDTO(String packageId, ItemState state, IssueCategory issueCategory) {

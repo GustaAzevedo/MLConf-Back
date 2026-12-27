@@ -50,6 +50,11 @@ public class ConferenceItemJpaEntity {
         this.issueCategory = issueCategory;
     }
 
+    public void update(String state, String issueCategory) {
+        this.state = state;
+        this.issueCategory = issueCategory;
+    }
+
     public Long getId() {
         return id;
     }

@@ -1,5 +1,6 @@
 package com.mlconf.adapters.out.persistence;
 
+import com.mlconf.adapters.out.persistence.jpa.ConferenceItemJpaEntity;
 import com.mlconf.adapters.out.persistence.jpa.ConferenceItemJpaRepository;
 import com.mlconf.adapters.out.persistence.mapper.ConferenceMapper;
 import com.mlconf.core.domain.conference.model.ConferenceItem;
@@ -8,8 +9,11 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Repository
 public class ConferenceItemRepositoryAdapter implements ConferenceItemRepository {
@@ -27,17 +31,33 @@ public class ConferenceItemRepositoryAdapter implements ConferenceItemRepository
 
     @Override
     public List<ConferenceItem> findAllBySessionId(UUID sessionId) {
-        return ConferenceMapper.toDomainItems(repository.findAllBySessionId(sessionId));
+        return ConferenceMapper.toDomainItems(repository.findAllBySessionIdOrderById(sessionId));
     }
 
     @Override
     public void save(UUID sessionId, ConferenceItem item) {
-        repository.save(ConferenceMapper.toEntity(sessionId, item));
+        var entity = repository.findBySessionIdAndPackageId(sessionId, item.getPackageId())
+                .map(existing -> merge(existing, item))
+                .orElseGet(() -> ConferenceMapper.toEntity(sessionId, item));
+        repository.save(entity);
     }
 
     @Override
     public void saveAll(UUID sessionId, Collection<ConferenceItem> items) {
-        var entities = items.stream().map(item -> ConferenceMapper.toEntity(sessionId, item)).toList();
+        Map<String, ConferenceItemJpaEntity> existing = repository.findAllBySessionIdOrderById(sessionId).stream()
+                .collect(Collectors.toMap(ConferenceItemJpaEntity::getPackageId, Function.identity()));
+
+        var entities = items.stream()
+                .map(item -> {
+                    var current = existing.get(item.getPackageId());
+                    return current == null ? ConferenceMapper.toEntity(sessionId, item) : merge(current, item);
+                })
+                .toList();
         repository.saveAll(entities);
+    }
+
+    private static ConferenceItemJpaEntity merge(ConferenceItemJpaEntity entity, ConferenceItem item) {
+        entity.update(item.getState().name(), item.getIssueCategory() == null ? null : item.getIssueCategory().name());
+        return entity;
     }
 }

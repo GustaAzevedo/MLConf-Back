@@ -34,16 +34,16 @@ public final class ImportConferenceListUseCaseImpl implements ImportConferenceLi
         Objects.requireNonNull(sessionId, "sessionId must not be null");
         Objects.requireNonNull(request, "request must not be null");
 
-        ConferenceSession session = sessionRepository.findById(sessionId)
+        ConferenceSession session = sessionRepository.findByIdForUpdate(sessionId)
             .orElseThrow(() -> new NotFoundException("session not found: " + sessionId));
 
         List<ConferenceItem> existingItems = itemRepository.findAllBySessionId(sessionId);
-        List<ConferenceItem> toPersist = session.importConferenceList(existingItems, request.packageIds());
+        List<ConferenceItem> toPersist = session.importConferenceList(existingItems, request.packages());
         itemRepository.saveAll(sessionId, toPersist);
 
         logger.info("Conference list imported: sessionId={}, items={}", sessionId, toPersist.size());
 
         List<ConferenceItem> resultItems = itemRepository.findAllBySessionId(sessionId);
-        return SessionSnapshotMapper.toSnapshot(session, resultItems);
+        return SessionSnapshotMapper.toSnapshot(session, resultItems, List.of());
     }
 }
