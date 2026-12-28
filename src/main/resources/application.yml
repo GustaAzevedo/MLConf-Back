@@ -11,6 +11,11 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: none
+    properties:
+      hibernate:
+        # Finishing a check changes thousands of items. They go to the database together.
+        jdbc.batch_size: 500
+        order_updates: true
 
   flyway:
     enabled: true
