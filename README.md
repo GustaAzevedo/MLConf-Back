@@ -2,16 +2,43 @@
 
 API for checking packages in a logistics operation: import the expected list, register each scan, and close the session with a clear record of what was confirmed, what is missing and what is extra.
 
+![Recording of a package check: the sample list is imported, four codes are scanned and the totals change to three matched, two missing and one extra](images/check.gif)
+
+In the recording, a list with five packages is imported and four codes are scanned. Three match, two are missing, and `1099` is saved as extra because it isn't on the list. The screens are in Portuguese.
+
 It works with the [Angular frontend](https://github.com/GustaAzevedo/ml-conferencia). This repository starts both.
 
 ## Run the whole system
 
-You only need [Docker](https://docs.docker.com/get-docker/). Download or clone this repository, then:
+1. **Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)** and open it. It is the only thing you need.
+2. **[Download the project](https://github.com/GustaAzevedo/MLConf-Back/archive/refs/heads/main.zip)** and extract the ZIP file, or clone the repository.
+3. **Start it.** On Windows, open `start.bat`. On Mac or Linux, run `sh start.sh` in the project folder.
 
-- **Windows:** open `start.bat`
-- **Mac or Linux:** run `sh start.sh`
+The first start downloads everything and takes a few minutes. After that, your browser opens by itself.
 
-The app opens at <http://localhost:8088>. Step-by-step guide in Portuguese: [COMO-RODAR.md](COMO-RODAR.md).
+| Open | To see |
+|---|---|
+| <http://localhost:8088> | The app |
+| <http://localhost:8088/api/swagger-ui/index.html> | The interactive API documentation |
+
+**Try this:**
+
+1. In *Importação* (import), click *Baixar exemplo* to download the sample list. Choose that file and click *Importar lista*.
+2. In *Scanner*, type `1001`, `1002` and `1099`, pressing Enter after each one.
+3. Click *Finalizar conferência* to close the check. You get two matched, three missing and one extra.
+
+To stop, use `stop.bat` or `sh stop.sh`. Your data stays. Guide in Portuguese: [COMO-RODAR.md](COMO-RODAR.md).
+
+### If something goes wrong
+
+The start script prints its messages in Portuguese.
+
+| What you see | What to do |
+|---|---|
+| `Falta o Docker Desktop` (Docker is missing) | Install Docker Desktop, open it and start again |
+| `O Docker Desktop esta fechado` (Docker is closed) | Open Docker Desktop, wait until it says it is running and start again |
+| `port is already allocated` | In `.env`, change `MLCONF_PORT=8088` to a free number, such as `8095`, and start again |
+| Windows warns that the file came from the internet | `start.bat` and `scripts/start.ps1` are short text files. Open them in Notepad to see what they do |
 
 ## Architecture
 
@@ -55,7 +82,7 @@ POST /sessions/{id}/import
 { "packages": [{ "packageId": "1001", "issueCategory": "DAMAGED_PRODUCT" }, { "packageId": "1002" }] }
 ```
 
-Errors return `code`, `message` and `timestamp`: 400 for invalid input, 404 for an unknown session, 409 for a broken rule. With the system running, the interactive documentation is at <http://localhost:8088/api/swagger-ui/index.html>.
+Errors return `code`, `message` and `timestamp`: 400 for invalid input, 404 for an unknown session, 409 for a broken rule.
 
 ## Security of the local setup
 
