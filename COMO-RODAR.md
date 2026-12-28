@@ -14,10 +14,12 @@ A primeira vez precisa de internet e leva alguns minutos. No fim, o sistema abre
 
 ## Como usar
 
-1. Em **Importação**, escolha a planilha e clique em **Importar lista**. Os códigos ficam na coluna A e os motivos na coluna C, a partir da linha 2. Se quiser só testar, clique em **Baixar exemplo**.
-2. Em **Scanner**, bipe ou digite cada código e aperte Enter.
-3. Acompanhe os totais: conferidos, faltantes e excedentes.
-4. Clique em **Finalizar conferência**. O que não foi bipado vira faltante, e a conferência não reabre.
+1. Entre com o nome `manager`. Para a senha, abra o arquivo `.env` da pasta do projeto no Bloco de Notas e copie o que vem depois de `MLCONF_MANAGER_PASSWORD=`.
+2. Clique em **Nova conferência** e escolha a planilha. Os códigos ficam na coluna A e os motivos na coluna C, a partir da linha 2. Se quiser só testar, clique em **Baixar um exemplo**.
+3. Comece a conferência e leia ou digite cada código, com Enter depois de cada um.
+4. Clique em **Finalizar**. O que não foi lido fica como faltando, e a conferência não pode ser reaberta.
+
+Em **Equipe**, crie uma conta para cada pessoa. Operadores leem pacotes. Gerentes também importam, finalizam e cuidam da equipe.
 
 ## Dia a dia
 
@@ -28,7 +30,7 @@ A primeira vez precisa de internet e leva alguns minutos. No fim, o sistema abre
 
 Seus dados continuam salvos depois de parar ou reiniciar o computador.
 
-**Guarde o arquivo `.env`**, criado na primeira vez: ele tem a senha do banco. Se mudar o projeto de pasta, leve esse arquivo junto.
+**Guarde o arquivo `.env`**, criado na primeira vez: ele tem as senhas do sistema. Se mudar o projeto de pasta, leve esse arquivo junto.
 
 ## Se algo der errado
 
@@ -36,7 +38,7 @@ Seus dados continuam salvos depois de parar ou reiniciar o computador.
 |---|---|
 | Falta o Docker Desktop | Instale pelo passo 1 e rode de novo |
 | O Docker Desktop está fechado | Abra o programa, espere ficar em execução e rode de novo |
-| `port is already allocated` | Abra o `.env` no Bloco de Notas, troque `8088` por outro número, como `8090`, e rode de novo |
+| `port is already allocated` | Abra o `.env` no Bloco de Notas, troque `8088` por outro número, como `8095`, e rode de novo |
 | O servidor não respondeu | Rode o `start.bat` de novo |
 
 ## Apagar tudo

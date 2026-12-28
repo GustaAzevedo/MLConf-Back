@@ -60,6 +60,8 @@ class SecurityTest {
             }
         });
 
+        // The framework adds this one by itself.
+        routes.add("GET /error");
         assertThat(routes).containsAll(OPEN_TO_EVERYONE).hasSizeGreaterThan(10);
         for (String route : routes) {
             if (!OPEN_TO_EVERYONE.contains(route)) {

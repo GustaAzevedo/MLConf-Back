@@ -32,7 +32,7 @@ mlconf:
 server:
   port: 8080
   shutdown: graceful
-  # Lets the docs work behind the /api prefix of the frontend.
+  # Lets the docs work behind the /api prefix of the screens.
   forward-headers-strategy: framework
   servlet:
     session:
@@ -55,9 +55,9 @@ management:
         enabled: true
 
 springdoc:
-  # Turn off on the internet.
+  # Off unless someone asks for it. The local setup does.
   api-docs:
-    enabled: ${MLCONF_DOCS:true}
+    enabled: ${MLCONF_DOCS:false}
   swagger-ui:
     csrf:
       enabled: true

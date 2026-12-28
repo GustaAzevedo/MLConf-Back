@@ -3,6 +3,7 @@ package com.mlconf.adapters.in.web;
 import com.mlconf.core.application.team.Team;
 import com.mlconf.core.domain.team.PasswordHasher;
 import com.mlconf.core.domain.team.Role;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -51,7 +52,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, SecurityContextRepository contexts, Team team,
-                                 @Value("${springdoc.api-docs.enabled:true}") boolean docs) throws Exception {
+                                 @Value("${springdoc.api-docs.enabled:false}") boolean docs) throws Exception {
         var csrf = new CsrfTokenRequestAttributeHandler();
         // Loads the token on every request, so the first GET already gives the browser its cookie.
         csrf.setCsrfRequestAttributeName(null);
@@ -67,7 +68,9 @@ class SecurityConfig {
                         .csrfTokenRequestHandler(csrf))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/login").permitAll()
-                        .requestMatchers("/actuator/health/**", "/error").permitAll()
+                        // Error answers go out, but nobody opens the error page as a route.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").access((who, what) -> new AuthorizationDecision(docs))
                         .requestMatchers(HttpMethod.GET, "/me", "/sessions", "/sessions/{id}").access(anyone)
                         .requestMatchers(HttpMethod.POST, "/logout", "/sessions/{id}/scans").access(anyone)

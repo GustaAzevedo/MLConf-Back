@@ -20,5 +20,6 @@ Thumbs.db
 .env
 .env.*
 
-/docs/**
+/docs/*
+!/docs/production.md
 !.env.example
