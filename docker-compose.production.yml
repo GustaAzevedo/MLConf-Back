@@ -1,0 +1,9 @@
+# What changes on the internet, behind a proxy with HTTPS. The checklist is in docs/production.md.
+# docker compose -f docker-compose.yml -f docker-compose.production.yml up -d --build --wait db api app
+services:
+  api:
+    environment:
+      MLCONF_SECURE_COOKIE: "true"
+      MLCONF_DOCS: "false"
+  app:
+    volumes: ["./deploy/real-ip.conf:/etc/nginx/real-ip.conf:ro"]

@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: mlconf
       POSTGRES_USER: mlconf
-      POSTGRES_PASSWORD: ${MLCONF_DB_PASSWORD:?Run the start script, or copy .env.example to .env and set a password}
+      POSTGRES_PASSWORD: ${MLCONF_DB_PASSWORD:?Run the start script, or copy .env.example to .env and set the passwords}
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks: [data]
@@ -19,15 +19,35 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # Creates the limited user of the API, then ends.
+  db-role:
+    image: postgres:16-alpine
+    command: ["psql", "-q", "-h", "db", "-U", "mlconf", "-d", "mlconf", "-f", "/app-role.sql"]
+    environment:
+      PGPASSWORD: ${MLCONF_DB_PASSWORD}
+      MLCONF_APP_DB_PASSWORD: ${MLCONF_APP_DB_PASSWORD:?Run the start script, or copy .env.example to .env and set the passwords}
+    volumes: ["./database/app-role.sql:/app-role.sql:ro"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
   api:
     build: .
     environment:
       MLCONF_DB_URL: jdbc:postgresql://db:5432/mlconf
-      MLCONF_DB_USER: mlconf
-      MLCONF_DB_PASSWORD: ${MLCONF_DB_PASSWORD}
+      MLCONF_DB_USER: mlconf_app
+      MLCONF_DB_PASSWORD: ${MLCONF_APP_DB_PASSWORD}
+      MLCONF_MANAGER_PASSWORD: ${MLCONF_MANAGER_PASSWORD:?Run the start script, or copy .env.example to .env and set the passwords}
+      MLCONF_SECURE_COOKIE: ${MLCONF_SECURE_COOKIE:-false}
+      MLCONF_DOCS: ${MLCONF_DOCS:-true}
     depends_on:
-      db:
-        condition: service_healthy
+      db-role:
+        condition: service_completed_successfully
     networks: [data, web]
     read_only: true
     tmpfs: [/tmp]
@@ -41,8 +61,9 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # Screens and the only door to the API.
   app:
-    # The frontend lives in its own repository. To build a local copy, set MLCONF_FRONTEND=../ml-conferencia
+    # The screens live in their own repository. To build a local copy, set MLCONF_FRONTEND=../ml-conferencia
     build: ${MLCONF_FRONTEND:-https://github.com/GustaAzevedo/ml-conferencia.git#main}
     depends_on:
       api:
@@ -54,11 +75,12 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 5s
       timeout: 3s
-      retries: 20
+      retries: 10
     restart: unless-stopped
 
 networks:
