@@ -8,6 +8,8 @@ public interface ExtraScanRepository {
 
     List<String> findAllBySessionId(UUID sessionId);
 
+    long countBySessionId(UUID sessionId);
+
     /** Records the scan. Recording the same package again changes nothing. */
     void save(UUID sessionId, String packageId);
 }

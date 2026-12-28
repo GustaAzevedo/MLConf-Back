@@ -2,6 +2,8 @@ package com.mlconf.core.application.usecase;
 
 import com.mlconf.core.domain.conference.model.ConferenceItem;
 import com.mlconf.core.domain.conference.model.ConferenceSession;
+import com.mlconf.core.domain.conference.model.SessionSummary;
+import com.mlconf.core.domain.conference.model.enums.ItemState;
 import com.mlconf.core.domain.conference.repository.ConferenceItemRepository;
 import com.mlconf.core.domain.conference.repository.ConferenceSessionRepository;
 import com.mlconf.core.domain.conference.repository.ExtraScanRepository;
@@ -40,6 +42,11 @@ final class InMemoryRepositories {
         }
 
         @Override
+        public List<SessionSummary> findRecent(int limit) {
+            throw new UnsupportedOperationException("proved in the API tests");
+        }
+
+        @Override
         public ConferenceSession save(ConferenceSession session) {
             saved.put(session.getId(), session);
             return session;
@@ -64,6 +71,16 @@ final class InMemoryRepositories {
         }
 
         @Override
+        public long countBySessionId(UUID sessionId) {
+            return saved.size();
+        }
+
+        @Override
+        public long countConfirmedBySessionId(UUID sessionId) {
+            return saved.values().stream().filter(item -> item.getState() == ItemState.CONFIRMED).count();
+        }
+
+        @Override
         public void save(UUID sessionId, ConferenceItem item) {
             saved.put(item.getPackageId(), item);
         }
@@ -80,6 +97,11 @@ final class InMemoryRepositories {
         @Override
         public List<String> findAllBySessionId(UUID sessionId) {
             return List.copyOf(saved);
+        }
+
+        @Override
+        public long countBySessionId(UUID sessionId) {
+            return saved.size();
         }
 
         @Override

@@ -4,6 +4,7 @@ import com.mlconf.adapters.out.persistence.jpa.ConferenceItemJpaEntity;
 import com.mlconf.adapters.out.persistence.jpa.ConferenceItemJpaRepository;
 import com.mlconf.adapters.out.persistence.mapper.ConferenceMapper;
 import com.mlconf.core.domain.conference.model.ConferenceItem;
+import com.mlconf.core.domain.conference.model.enums.ItemState;
 import com.mlconf.core.domain.conference.repository.ConferenceItemRepository;
 import org.springframework.stereotype.Repository;
 
@@ -32,6 +33,16 @@ public class ConferenceItemRepositoryAdapter implements ConferenceItemRepository
     @Override
     public List<ConferenceItem> findAllBySessionId(UUID sessionId) {
         return ConferenceMapper.toDomainItems(repository.findAllBySessionIdOrderById(sessionId));
+    }
+
+    @Override
+    public long countBySessionId(UUID sessionId) {
+        return repository.countBySessionId(sessionId);
+    }
+
+    @Override
+    public long countConfirmedBySessionId(UUID sessionId) {
+        return repository.countBySessionIdAndState(sessionId, ItemState.CONFIRMED.name());
     }
 
     @Override

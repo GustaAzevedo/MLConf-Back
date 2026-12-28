@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,7 +44,7 @@ class ConferenceSessionRulesTest {
                 new ConferenceItem("PKG-2", ItemState.PENDING, null)
         );
 
-        assertConfirmed(session.registerScan(items, "PKG-2"), "PKG-2");
+        assertConfirmed(scan(session, items, "PKG-2"), "PKG-2");
     }
 
     @Test
@@ -54,7 +55,7 @@ class ConferenceSessionRulesTest {
                 new ConferenceItem("PKG-2", ItemState.CONFIRMED, null)
         );
 
-        assertConfirmed(session.registerScan(items, "PKG-2"), "PKG-2");
+        assertConfirmed(scan(session, items, "PKG-2"), "PKG-2");
     }
 
     @Test
@@ -62,7 +63,7 @@ class ConferenceSessionRulesTest {
         var session = finalizedSession();
         var items = List.of(new ConferenceItem("PKG-1", ItemState.PENDING, null));
 
-        assertThatThrownBy(() -> session.registerScan(items, "PKG-1"))
+        assertThatThrownBy(() -> scan(session, items, "PKG-1"))
                 .isInstanceOf(DomainException.class);
     }
 
@@ -71,7 +72,7 @@ class ConferenceSessionRulesTest {
         var session = openSession();
         var items = List.of(new ConferenceItem("PKG-1", ItemState.PENDING, null));
 
-        assertThat(session.registerScan(items, "PKG-404")).isEqualTo(new ScanResult.Extra("PKG-404"));
+        assertThat(scan(session, items, "PKG-404")).isEqualTo(new ScanResult.Extra("PKG-404"));
     }
 
     @Test
@@ -95,8 +96,19 @@ class ConferenceSessionRulesTest {
     void registerScanRequiresAnImportedList() {
         var session = openSession();
 
-        assertThatThrownBy(() -> session.registerScan(List.of(), "PKG-1"))
+        assertThatThrownBy(() -> scan(session, List.of(), "PKG-1"))
                 .isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void registerScanStopsWhenThereAreTooManyExtras() {
+        assertThatThrownBy(() -> openSession().registerScan(new SessionTotals(1, 0, 10_000), Optional.empty(), "PKG-404"))
+                .isInstanceOf(DomainException.class);
+    }
+
+    private static ScanResult scan(ConferenceSession session, List<ConferenceItem> items, String packageId) {
+        var expected = items.stream().filter(item -> item.getPackageId().equals(packageId)).findFirst();
+        return session.registerScan(new SessionTotals(items.size(), 0, 0), expected, packageId);
     }
 
     private static void assertConfirmed(ScanResult result, String packageId) {

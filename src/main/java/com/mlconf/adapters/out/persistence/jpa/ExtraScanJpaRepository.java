@@ -9,5 +9,7 @@ public interface ExtraScanJpaRepository extends JpaRepository<ExtraScanJpaEntity
 
     boolean existsBySessionIdAndPackageId(UUID sessionId, String packageId);
 
+    long countBySessionId(UUID sessionId);
+
     List<ExtraScanJpaEntity> findAllBySessionIdOrderById(UUID sessionId);
 }

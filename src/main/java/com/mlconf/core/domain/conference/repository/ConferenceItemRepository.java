@@ -13,6 +13,10 @@ public interface ConferenceItemRepository {
 
     List<ConferenceItem> findAllBySessionId(UUID sessionId);
 
+    long countBySessionId(UUID sessionId);
+
+    long countConfirmedBySessionId(UUID sessionId);
+
     void save(UUID sessionId, ConferenceItem item);
 
     void saveAll(UUID sessionId, Collection<ConferenceItem> items);

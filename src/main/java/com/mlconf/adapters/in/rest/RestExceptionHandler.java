@@ -32,13 +32,22 @@ public class RestExceptionHandler {
 
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ErrorResponse> handleDomain(DomainException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
+        var status = switch (ex.getErrorCode()) {
+            case VALIDATION_ERROR, INVALID_USERNAME, DUPLICATE_PACKAGE -> HttpStatus.BAD_REQUEST;
+            default -> HttpStatus.CONFLICT;
+        };
+        return ResponseEntity.status(status)
                 .body(new ErrorResponse(ex.getErrorCode().name(), ex.getMessage(), Instant.now()));
     }
 
     @ExceptionHandler(ApplicationException.class)
     public ResponseEntity<ErrorResponse> handleApplication(ApplicationException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        var status = switch (ex.getErrorCode()) {
+            case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
+            case TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+        return ResponseEntity.status(status)
                 .body(new ErrorResponse(ex.getErrorCode().name(), ex.getMessage(), Instant.now()));
     }
 
@@ -65,7 +74,7 @@ public class RestExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleConflict(DataIntegrityViolationException ex) {
-        logger.warn("Concurrent change rejected by the database", ex);
+        logger.warn("Concurrent change rejected by the database");
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse(ErrorCode.CONFLICT.name(), "the session was changed by another request", Instant.now()));
     }

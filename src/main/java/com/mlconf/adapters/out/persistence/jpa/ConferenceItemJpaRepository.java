@@ -10,5 +10,9 @@ public interface ConferenceItemJpaRepository extends JpaRepository<ConferenceIte
 
     Optional<ConferenceItemJpaEntity> findBySessionIdAndPackageId(UUID sessionId, String packageId);
 
+    long countBySessionId(UUID sessionId);
+
+    long countBySessionIdAndState(UUID sessionId, String state);
+
     List<ConferenceItemJpaEntity> findAllBySessionIdOrderById(UUID sessionId);
 }

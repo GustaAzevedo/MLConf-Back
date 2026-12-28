@@ -16,12 +16,28 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  autoconfigure:
+    # The team lives in our own table, so Spring's default user isn't created.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+mlconf:
+  # Creates the account "manager" when there is none.
+  manager-password: ${MLCONF_MANAGER_PASSWORD:}
 
 server:
   port: 8080
   shutdown: graceful
   # Lets the docs work behind the /api prefix of the frontend.
   forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        name: mlconf_session
+        http-only: true
+        same-site: strict
+        # Turn on when serving over HTTPS.
+        secure: ${MLCONF_SECURE_COOKIE:false}
 
 management:
   endpoints:
@@ -32,3 +48,11 @@ management:
     health:
       probes:
         enabled: true
+
+springdoc:
+  # Turn off on the internet.
+  api-docs:
+    enabled: ${MLCONF_DOCS:true}
+  swagger-ui:
+    csrf:
+      enabled: true

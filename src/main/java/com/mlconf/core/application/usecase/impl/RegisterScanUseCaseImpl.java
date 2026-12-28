@@ -1,20 +1,19 @@
 package com.mlconf.core.application.usecase.impl;
 
 import com.mlconf.core.application.dto.ScanRequestDTO;
-import com.mlconf.core.application.dto.SessionSnapshotDTO;
+import com.mlconf.core.application.dto.ScanOutcomeDTO;
 import com.mlconf.core.application.error.NotFoundException;
-import com.mlconf.core.application.mapper.SessionSnapshotMapper;
 import com.mlconf.core.application.usecase.RegisterScanUseCase;
-import com.mlconf.core.domain.conference.model.ConferenceItem;
 import com.mlconf.core.domain.conference.model.ConferenceSession;
 import com.mlconf.core.domain.conference.model.ScanResult;
+import com.mlconf.core.domain.conference.model.SessionTotals;
+import com.mlconf.core.domain.conference.model.enums.IssueCategory;
 import com.mlconf.core.domain.conference.repository.ConferenceItemRepository;
 import com.mlconf.core.domain.conference.repository.ConferenceSessionRepository;
 import com.mlconf.core.domain.conference.repository.ExtraScanRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -35,25 +34,33 @@ public final class RegisterScanUseCaseImpl implements RegisterScanUseCase {
     }
 
     @Override
-    public SessionSnapshotDTO execute(UUID sessionId, ScanRequestDTO request) {
+    public ScanOutcomeDTO execute(UUID sessionId, ScanRequestDTO request) {
         Objects.requireNonNull(sessionId, "sessionId must not be null");
         Objects.requireNonNull(request, "request must not be null");
 
         ConferenceSession session = sessionRepository.findByIdForUpdate(sessionId)
             .orElseThrow(() -> new NotFoundException("session not found: " + sessionId));
 
-        List<ConferenceItem> currentItems = itemRepository.findAllBySessionId(sessionId);
-        ScanResult result = session.registerScan(currentItems, request.packageId());
+        String packageId = request.packageId().trim();
+        var expected = itemRepository.findBySessionIdAndPackageId(sessionId, packageId);
+        ScanResult result = session.registerScan(totals(sessionId), expected, packageId);
 
+        ScanOutcomeDTO.Result outcome;
+        IssueCategory issue = null;
         if (result instanceof ScanResult.Confirmed confirmed) {
             itemRepository.save(sessionId, confirmed.item());
-        } else if (result instanceof ScanResult.Extra extra) {
-            extraScanRepository.save(sessionId, extra.packageId());
+            outcome = confirmed.repeated() ? ScanOutcomeDTO.Result.REPEATED : ScanOutcomeDTO.Result.CONFIRMED;
+            issue = confirmed.item().getIssueCategory();
+        } else {
+            extraScanRepository.save(sessionId, packageId);
+            outcome = ScanOutcomeDTO.Result.EXTRA;
         }
+        logger.info("Scan registered: sessionId={}, result={}", sessionId, outcome);
+        return new ScanOutcomeDTO(packageId, outcome, issue, totals(sessionId));
+    }
 
-        logger.info("Scan registered: sessionId={}, result={}", sessionId, result.getClass().getSimpleName());
-
-        List<ConferenceItem> resultItems = itemRepository.findAllBySessionId(sessionId);
-        return SessionSnapshotMapper.toSnapshot(session, resultItems, extraScanRepository.findAllBySessionId(sessionId));
+    private SessionTotals totals(UUID sessionId) {
+        return new SessionTotals(itemRepository.countBySessionId(sessionId),
+                itemRepository.countConfirmedBySessionId(sessionId), extraScanRepository.countBySessionId(sessionId));
     }
 }

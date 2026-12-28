@@ -1,6 +1,7 @@
 package com.mlconf.core.domain.conference.model;
 
 import com.mlconf.core.domain.common.DomainException;
+import com.mlconf.core.domain.common.ErrorCode;
 
 import com.mlconf.core.domain.conference.model.enums.ItemState;
 
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class ConferenceSession {
@@ -17,6 +19,8 @@ public final class ConferenceSession {
         OPEN,
         FINALIZED
     }
+
+    private static final int MAX_EXTRAS = 10_000;
 
     private final UUID id;
     private final Status status;
@@ -67,7 +71,7 @@ public final class ConferenceSession {
         Objects.requireNonNull(packages, "packages must not be null");
 
         if (!existingItems.isEmpty()) {
-            throw new DomainException("conference list already imported for this session");
+            throw new DomainException(ErrorCode.LIST_ALREADY_IMPORTED, "conference list already imported for this session");
         }
         if (packages.isEmpty()) {
             throw new DomainException("packages must not be empty");
@@ -83,7 +87,7 @@ public final class ConferenceSession {
             }
             var packageId = raw.trim();
             if (!dedup.add(packageId)) {
-                throw new DomainException("packages must not contain duplicates: " + packageId);
+                throw new DomainException(ErrorCode.DUPLICATE_PACKAGE, "packages must not contain duplicates: " + packageId);
             }
             items.add(new ConferenceItem(packageId, ItemState.PENDING, expected.issueCategory()));
         }
@@ -91,23 +95,23 @@ public final class ConferenceSession {
         return List.copyOf(items);
     }
 
-    public ScanResult registerScan(List<ConferenceItem> currentItems, String packageId) {
+    /** Receives only the line of the list with this package, if there is one, so a scan costs the same for any list size. */
+    public ScanResult registerScan(SessionTotals totals, Optional<ConferenceItem> expected, String packageId) {
         requireOpen();
-        Objects.requireNonNull(currentItems, "currentItems must not be null");
-
         if (packageId == null || packageId.isBlank()) {
             throw new DomainException("packageId must not be blank");
         }
-        if (currentItems.isEmpty()) {
-            throw new DomainException("conference list must be imported before scanning");
+        if (totals.expected() == 0) {
+            throw new DomainException(ErrorCode.LIST_NOT_IMPORTED, "conference list must be imported before scanning");
         }
-
-        var normalized = packageId.trim();
-        return currentItems.stream()
-                .filter(item -> item.getPackageId().equals(normalized))
-                .findFirst()
-                .<ScanResult>map(item -> new ScanResult.Confirmed(item.confirm()))
-                .orElseGet(() -> new ScanResult.Extra(normalized));
+        if (expected.isPresent()) {
+            var item = expected.get();
+            return new ScanResult.Confirmed(item.confirm(), item.getState() == ItemState.CONFIRMED);
+        }
+        if (totals.extras() >= MAX_EXTRAS) {
+            throw new DomainException(ErrorCode.TOO_MANY_EXTRAS, "a session keeps up to " + MAX_EXTRAS + " extra packages");
+        }
+        return new ScanResult.Extra(packageId.trim());
     }
 
     public FinalizeResult finalizeSession(List<ConferenceItem> currentItems, Instant now) {
@@ -147,7 +151,7 @@ public final class ConferenceSession {
 
     private void requireOpen() {
         if (isFinalized()) {
-            throw new DomainException("session is finalized");
+            throw new DomainException(ErrorCode.SESSION_FINALIZED, "session is finalized");
         }
     }
 }

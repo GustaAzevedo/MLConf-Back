@@ -1,6 +1,9 @@
 package com.mlconf.core.application.usecase;
 
+import com.mlconf.core.application.dto.ScanOutcomeDTO;
+import com.mlconf.core.application.dto.ScanOutcomeDTO.Result;
 import com.mlconf.core.application.dto.ScanRequestDTO;
+import com.mlconf.core.domain.conference.model.SessionTotals;
 import com.mlconf.core.application.usecase.impl.RegisterScanUseCaseImpl;
 import com.mlconf.core.application.error.NotFoundException;
 import com.mlconf.core.domain.conference.model.ConferenceItem;
@@ -17,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RegisterScanUseCaseImplTest {
 
     @Test
-    void registersScanAndReturnsSnapshot() {
+    void confirmsAPackageOnceAndSaysWhenItIsRepeated() {
         var sessionId = UUID.fromString("00000000-0000-0000-0000-000000000030");
         var session = new ConferenceSession(sessionId, ConferenceSession.Status.OPEN, Instant.parse("2026-01-18T22:20:00Z"), null);
         var sessionRepository = new InMemoryRepositories.Sessions(session);
@@ -28,11 +31,10 @@ class RegisterScanUseCaseImplTest {
 
         var useCase = new RegisterScanUseCaseImpl(sessionRepository, itemRepository, new InMemoryRepositories.Extras());
 
-        var snapshot = useCase.execute(sessionId, new ScanRequestDTO("PKG-2"));
-
-        assertThat(snapshot.items()).hasSize(2);
-        assertThat(snapshot.items().stream().filter(i -> i.packageId().equals("PKG-2")).findFirst().orElseThrow().state())
-                .isEqualTo(ItemState.CONFIRMED);
+        assertThat(useCase.execute(sessionId, new ScanRequestDTO(" PKG-2 ")))
+                .isEqualTo(new ScanOutcomeDTO("PKG-2", Result.CONFIRMED, null, new SessionTotals(2, 1, 0)));
+        assertThat(useCase.execute(sessionId, new ScanRequestDTO("PKG-2")))
+                .isEqualTo(new ScanOutcomeDTO("PKG-2", Result.REPEATED, null, new SessionTotals(2, 1, 0)));
     }
 
     @Test
@@ -55,9 +57,8 @@ class RegisterScanUseCaseImplTest {
                 new InMemoryRepositories.Extras());
 
         useCase.execute(sessionId, new ScanRequestDTO("PKG-404"));
-        var snapshot = useCase.execute(sessionId, new ScanRequestDTO("PKG-404"));
+        var outcome = useCase.execute(sessionId, new ScanRequestDTO("PKG-404"));
 
-        assertThat(snapshot.extras()).containsExactly("PKG-404");
-        assertThat(snapshot.items()).extracting(i -> i.state()).containsExactly(ItemState.PENDING);
+        assertThat(outcome).isEqualTo(new ScanOutcomeDTO("PKG-404", Result.EXTRA, null, new SessionTotals(1, 0, 1)));
     }
 }

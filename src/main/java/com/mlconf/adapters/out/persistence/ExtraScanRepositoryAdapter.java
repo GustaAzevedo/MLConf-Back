@@ -25,6 +25,11 @@ public class ExtraScanRepositoryAdapter implements ExtraScanRepository {
     }
 
     @Override
+    public long countBySessionId(UUID sessionId) {
+        return repository.countBySessionId(sessionId);
+    }
+
+    @Override
     public void save(UUID sessionId, String packageId) {
         if (!repository.existsBySessionIdAndPackageId(sessionId, packageId)) {
             repository.save(new ExtraScanJpaEntity(sessionId, packageId));

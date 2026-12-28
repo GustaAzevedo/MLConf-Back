@@ -3,7 +3,10 @@ package com.mlconf.adapters.in.rest;
 import com.mlconf.adapters.in.rest.dto.ImportRequest;
 import com.mlconf.adapters.in.rest.dto.ScanRequest;
 import com.mlconf.adapters.in.rest.dto.SessionResponse;
+import com.mlconf.core.application.dto.ScanOutcomeDTO;
 import com.mlconf.core.application.dto.ScanRequestDTO;
+import com.mlconf.core.application.usecase.ListSessionsUseCase;
+import com.mlconf.adapters.in.rest.dto.SummaryResponse;
 import com.mlconf.core.application.usecase.CreateSessionUseCase;
 import com.mlconf.core.application.usecase.ExportSessionResultUseCase;
 import com.mlconf.core.application.usecase.FinalizeSessionUseCase;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -30,17 +34,20 @@ public class ConferenceController {
     private final RegisterScanUseCase registerScanUseCase;
     private final FinalizeSessionUseCase finalizeSessionUseCase;
     private final ExportSessionResultUseCase exportSessionResultUseCase;
+    private final ListSessionsUseCase listSessionsUseCase;
 
     public ConferenceController(CreateSessionUseCase createSessionUseCase,
                                 ImportConferenceListUseCase importConferenceListUseCase,
                                 RegisterScanUseCase registerScanUseCase,
                                 FinalizeSessionUseCase finalizeSessionUseCase,
-                                ExportSessionResultUseCase exportSessionResultUseCase) {
+                                ExportSessionResultUseCase exportSessionResultUseCase,
+                                ListSessionsUseCase listSessionsUseCase) {
         this.createSessionUseCase = createSessionUseCase;
         this.importConferenceListUseCase = importConferenceListUseCase;
         this.registerScanUseCase = registerScanUseCase;
         this.finalizeSessionUseCase = finalizeSessionUseCase;
         this.exportSessionResultUseCase = exportSessionResultUseCase;
+        this.listSessionsUseCase = listSessionsUseCase;
     }
 
     @PostMapping
@@ -58,16 +65,20 @@ public class ConferenceController {
     }
 
     @PostMapping("/{id}/scans")
-    public SessionResponse registerScan(@PathVariable("id") UUID sessionId,
+    public ScanOutcomeDTO registerScan(@PathVariable("id") UUID sessionId,
                                         @Valid @RequestBody ScanRequest request) {
-        var snapshot = registerScanUseCase.execute(sessionId, new ScanRequestDTO(request.packageId()));
-        return SessionResponseMapper.fromSnapshot(snapshot);
+        return registerScanUseCase.execute(sessionId, new ScanRequestDTO(request.packageId()));
     }
 
     @PostMapping("/{id}/finalize")
     public SessionResponse finalizeSession(@PathVariable("id") UUID sessionId) {
         var snapshot = finalizeSessionUseCase.execute(sessionId);
         return SessionResponseMapper.fromSnapshot(snapshot);
+    }
+
+    @GetMapping
+    public List<SummaryResponse> listSessions() {
+        return listSessionsUseCase.execute().stream().map(SummaryResponse::of).toList();
     }
 
     @GetMapping("/{id}")

@@ -4,6 +4,10 @@ import com.mlconf.core.application.usecase.CreateSessionUseCase;
 import com.mlconf.core.application.usecase.ExportSessionResultUseCase;
 import com.mlconf.core.application.usecase.FinalizeSessionUseCase;
 import com.mlconf.core.application.usecase.ImportConferenceListUseCase;
+import com.mlconf.core.application.usecase.ListSessionsUseCase;
+import com.mlconf.core.application.team.Team;
+import com.mlconf.core.domain.team.PasswordHasher;
+import com.mlconf.core.domain.team.TeamRepository;
 import com.mlconf.core.application.usecase.RegisterScanUseCase;
 import com.mlconf.core.application.usecase.impl.CreateSessionUseCaseImpl;
 import com.mlconf.core.application.usecase.impl.ExportSessionResultUseCaseImpl;
@@ -37,6 +41,16 @@ public class UseCaseConfig {
                                                      TransactionOperations transaction) {
         var useCase = new CreateSessionUseCaseImpl(sessions, clock);
         return () -> transaction.execute(status -> useCase.execute());
+    }
+
+    @Bean
+    public ListSessionsUseCase listSessionsUseCase(ConferenceSessionRepository sessions) {
+        return () -> sessions.findRecent(50);
+    }
+
+    @Bean
+    public Team team(TeamRepository members, PasswordHasher passwords, Clock clock) {
+        return new Team(members, passwords, clock);
     }
 
     @Bean
