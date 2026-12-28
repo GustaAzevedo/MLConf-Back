@@ -140,7 +140,9 @@ mvn verify
 
 Requires JDK 17, Maven 3.9+ and Docker. There are 61 tests here, for the rules, the architecture, the database and the API on real PostgreSQL. The [screens](https://github.com/GustaAzevedo/ml-conferencia#tests) have theirs, including whole flows in a real browser.
 
-To develop, start only the database with `docker compose -f docker-compose.dev.yml up -d` and run `mvn spring-boot:run`. If port 5432 is taken, set `MLCONF_DEV_DB_PORT` and point `MLCONF_DB_URL` to it. To run everything with a local copy of the screens, set `MLCONF_FRONTEND=../ml-conferencia` in `.env`.
+To develop, copy `.env.example` to `.env` and fill in the passwords, or use the one the start script created. Start only the database with `docker compose -f docker-compose.dev.yml up -d` and run `mvn spring-boot:run`. If port 5432 is taken, set `MLCONF_DEV_DB_PORT` and point `MLCONF_DB_URL` to it. To run everything with a local copy of the screens, set `MLCONF_FRONTEND=../ml-conferencia` in `.env`.
+
+No password lives in the code. On your computer, the start script creates random ones in `.env`, which Git ignores. In the pipeline, they come from secrets of the screens repository, which runs the whole system: `MLCONF_DB_PASSWORD`, `MLCONF_APP_DB_PASSWORD` and `MLCONF_MANAGER_PASSWORD`. Without a secret, the start script creates a random value for that run.
 
 ## Limits of this version
 

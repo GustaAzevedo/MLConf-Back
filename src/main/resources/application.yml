@@ -1,11 +1,14 @@
 spring:
   application:
     name: mlconf-back
+  config:
+    # Running from the IDE reads the same .env as the containers. No password lives in the code.
+    import: "optional:file:.env[.properties]"
 
   datasource:
     url: ${MLCONF_DB_URL:jdbc:postgresql://localhost:5432/mlconf}
     username: ${MLCONF_DB_USER:mlconf}
-    password: ${MLCONF_DB_PASSWORD:mlconf}
+    password: ${MLCONF_DB_PASSWORD}
 
   jpa:
     open-in-view: false
