@@ -6,7 +6,7 @@ COPY src src
 # Tests run in development. They need Docker, which isn't available inside a build.
 RUN mvn -B -q package -DskipTests
 
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN adduser -S -u 10001 mlconf
 COPY --from=build /src/target/mlconf-back-*.jar /app.jar
 USER 10001
